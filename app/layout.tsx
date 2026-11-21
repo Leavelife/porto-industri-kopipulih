@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import './home-refinement.css'
 import './owner-dashboard.css'
+import './worker-dashboard.css'
 
 export const metadata: Metadata = {
   title: 'KopiPulih — Menghubungkan Informasi, Mendukung Pemulihan',
