@@ -4,6 +4,7 @@ import './globals.css'
 import './home-refinement.css'
 import './owner-dashboard.css'
 import './worker-dashboard.css'
+import './ai-experience.css'
 
 export const metadata: Metadata = {
   title: 'KopiPulih — Menghubungkan Informasi, Mendukung Pemulihan',
