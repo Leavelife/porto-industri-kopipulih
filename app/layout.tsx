@@ -5,6 +5,8 @@ import './home-refinement.css'
 import './owner-dashboard.css'
 import './worker-dashboard.css'
 import './ai-experience.css'
+import './motion.css'
+import { MotionProvider } from '@/components/motion-system'
 
 export const metadata: Metadata = {
   title: 'KopiPulih — Menghubungkan Informasi, Mendukung Pemulihan',
@@ -42,8 +44,10 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body className="antialiased">
-        {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <MotionProvider>
+          {children}
+          {process.env.NODE_ENV === 'production' && <Analytics />}
+        </MotionProvider>
       </body>
     </html>
   )

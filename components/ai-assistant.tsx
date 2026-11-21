@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, ArrowUpRight, Flower2, Send, ShieldCheck, Sparkles, X } from 'lucide-react'
 import type { Farm, RecoveryReport } from '@/components/owner-dashboard'
 import type { WorkerJob } from '@/components/worker-dashboard'
@@ -9,7 +10,7 @@ export type AssistantRole = 'Pemilik Kebun' | 'Pencari Kerja' | 'Pengunjung'
 export type AssistantContext = { role: AssistantRole; page: string; query: string; location: string; farm: string }
 export type AssistantMessage = { id: string; role: 'assistant' | 'user'; content: string; source?: string }
 type Knowledge = { jobs: WorkerJob[]; farms: Farm[]; reports: RecoveryReport[] }
-type ConversationProps = { context: AssistantContext; messages: AssistantMessage[]; onSend: (text: string) => void; compact?: boolean }
+type ConversationProps = { context: AssistantContext; messages: AssistantMessage[]; onSend: (text: string) => void; isTyping?: boolean; compact?: boolean }
 
 export function createAssistantReply(prompt: string, context: AssistantContext, knowledge: Knowledge): AssistantMessage {
   const normalized = prompt.toLowerCase()
@@ -57,21 +58,33 @@ export function getSuggestedPrompts(context: AssistantContext) {
   return ['Bagaimana perkembangan pemulihan kebun kopi?', 'Carikan pekerjaan di sekitar saya', 'Apa yang dibutuhkan untuk memulihkan kebun?']
 }
 
-export function AssistantPage({ context, messages, onSend }: ConversationProps) {
-  return <main className="chat-page ai-page"><header className="ai-page-heading"><div className="ai-avatar"><Flower2 size={22}/></div><div><span className="eyebrow">ASISTEN KOPIPULIH</span><h1>Teman mencari informasi.</h1><p>{context.role} · konteks: {context.page}</p></div><div className="ai-page-badge"><Sparkles size={15}/> MODE SIMULASI</div></header><AssistantConversation context={context} messages={messages} onSend={onSend}/></main>
+export function AssistantPage({ context, messages, onSend, isTyping }: ConversationProps) {
+  return <main className="chat-page ai-page"><motion.header className="ai-page-heading" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32 }}><div className="ai-avatar"><Flower2 size={22}/></div><div><span className="eyebrow">ASISTEN KOPIPULIH</span><h1>Teman mencari informasi.</h1><p>{context.role} · konteks: {context.page}</p></div><div className="ai-page-badge"><Sparkles size={15}/> MODE SIMULASI</div></motion.header><AssistantConversation context={context} messages={messages} onSend={onSend} isTyping={isTyping}/></main>
 }
 
-export function AssistantFloatingPanel({ context, messages, onSend, onClose, onOpenPage }: ConversationProps & { onClose: () => void; onOpenPage: () => void }) {
-  return <section id="kopipulih-floating-ai" className="ai-floating-panel" role="dialog" aria-label="Asisten KopiPulih" aria-modal="false"><header className="ai-floating-header"><div className="ai-avatar"><Flower2 size={18}/></div><div><b>Asisten KopiPulih</b><span>{context.role} · simulasi</span></div><button className="ai-expand" onClick={onOpenPage} aria-label="Buka halaman Asisten AI"><ArrowUpRight size={16}/></button><button className="ai-close" onClick={onClose} aria-label="Tutup Asisten AI"><X size={17}/></button></header><AssistantConversation compact context={context} messages={messages} onSend={onSend}/></section>
+export function AssistantFloatingPanel({ context, messages, onSend, onClose, onOpenPage, isTyping }: ConversationProps & { onClose: () => void; onOpenPage: () => void }) {
+  const shouldReduceMotion = useReducedMotion()
+  return <motion.section id="kopipulih-floating-ai" className="ai-floating-panel" role="dialog" aria-label="Asisten KopiPulih" aria-modal="false" initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.98, y: shouldReduceMotion ? 0 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.98, y: shouldReduceMotion ? 0 : 6 }} transition={{ duration: shouldReduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}><header className="ai-floating-header"><div className="ai-avatar"><Flower2 size={18}/></div><div><b>Asisten KopiPulih</b><span>{context.role} · simulasi</span></div><button className="ai-expand" onClick={onOpenPage} aria-label="Buka halaman Asisten AI"><ArrowUpRight size={16}/></button><button className="ai-close" onClick={onClose} aria-label="Tutup Asisten AI"><X size={17}/></button></header><AssistantConversation compact context={context} messages={messages} onSend={onSend} isTyping={isTyping}/></motion.section>
 }
 
-function AssistantConversation({ context, messages, onSend, compact = false }: ConversationProps) {
+function AssistantConversation({ context, messages, onSend, isTyping = false, compact = false }: ConversationProps) {
   const [input, setInput] = useState('')
-  const endRef = useRef<HTMLDivElement>(null)
+  const transcriptRef = useRef<HTMLDivElement>(null)
+  const shouldReduceMotion = useReducedMotion()
   const prompts = getSuggestedPrompts(context)
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages])
+  useEffect(() => { const transcript = transcriptRef.current; if (transcript) transcript.scrollTop = transcript.scrollHeight }, [messages, isTyping])
   const sendText = (text: string) => { if (!text.trim()) return; onSend(text.trim()); setInput('') }
   const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); sendText(input) }
 
-  return <div className={compact ? 'ai-conversation ai-conversation-compact' : 'ai-conversation'}><div className="ai-data-context"><ShieldCheck size={14}/><span>Menjawab berdasarkan <b>{context.page}</b>{context.query ? ` · “${context.query}”` : ''}</span></div><div className="ai-transcript" aria-live="polite"><div className="ai-welcome"><div className="ai-message-mark"><Flower2 size={15}/></div><div className="ai-message-content"><p>Halo! Saya teman informasi KopiPulih. Saya bisa bantu menelusuri kebun, laporan, atau peluang kerja dari contoh data lokal.</p><small>Respons ilustratif · tidak terhubung ke AI/API sungguhan</small></div></div>{messages.map(message => <div className={`ai-message-row ${message.role === 'user' ? 'ai-user-row' : ''}`} key={message.id}>{message.role === 'assistant' && <div className="ai-message-mark"><Flower2 size={14}/></div>}<div className={message.role === 'user' ? 'ai-bubble ai-user-bubble' : 'ai-bubble ai-assistant-bubble'}><p>{message.content}</p>{message.source && <span className="ai-source">Sumber: {message.source}</span>}</div></div>)}<div ref={endRef}/></div>{messages.length === 0 && <div className="ai-suggestions"><span>Saran pertanyaan</span>{prompts.map(prompt => <button key={prompt} onClick={() => sendText(prompt)}>{prompt}<ArrowRight size={13}/></button>)}</div>}<form className="ai-composer" onSubmit={event => submit(event)}><input value={input} onChange={event => setInput(event.target.value)} placeholder={compact ? 'Tulis pertanyaan…' : 'Tulis pertanyaanmu di sini…'} aria-label="Tulis pertanyaan untuk Asisten KopiPulih"/><button type="submit" disabled={!input.trim()} aria-label="Kirim pertanyaan"><Send size={16}/></button></form><p className="ai-simulation-note">Informasi prototipe bersifat simulasi, bukan data resmi.</p></div>
+  return <div className={compact ? 'ai-conversation ai-conversation-compact' : 'ai-conversation'}>
+    <div className="ai-data-context"><ShieldCheck size={14}/><span>Menjawab berdasarkan <b>{context.page}</b>{context.query ? ` · “${context.query}”` : ''}</span></div>
+    <div className="ai-transcript" ref={transcriptRef} aria-live="polite">
+      <motion.div className="ai-welcome" initial={shouldReduceMotion ? false : { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: shouldReduceMotion ? 0 : 0.28 }}><div className="ai-message-mark"><Flower2 size={15}/></div><div className="ai-message-content"><p>Halo! Saya teman informasi KopiPulih. Saya bisa bantu menelusuri kebun, laporan, atau peluang kerja dari contoh data lokal.</p><small>Respons ilustratif · tidak terhubung ke AI/API sungguhan</small></div></motion.div>
+      {messages.map((message, index) => <motion.div className={`ai-message-row ${message.role === 'user' ? 'ai-user-row' : ''}`} key={message.id} initial={shouldReduceMotion ? false : { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: shouldReduceMotion ? 0 : 0.24, delay: shouldReduceMotion ? 0 : Math.min(index * 0.035, 0.14) }}>{message.role === 'assistant' && <div className="ai-message-mark"><Flower2 size={14}/></div>}<div className={message.role === 'user' ? 'ai-bubble ai-user-bubble' : 'ai-bubble ai-assistant-bubble'}><p>{message.content}</p>{message.source && <span className="ai-source">Sumber: {message.source}</span>}</div></motion.div>)}
+      {isTyping && <motion.div className="ai-message-row ai-typing" role="status" aria-label="Asisten sedang menyiapkan jawaban" initial={shouldReduceMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}><div className="ai-message-mark"><Flower2 size={14}/></div><div className="ai-bubble ai-assistant-bubble"><p>Menyiapkan jawaban simulasi</p><span className="ai-typing-dots"><i/><i/><i/></span></div></motion.div>}
+    </div>
+    {messages.length === 0 && <div className="ai-suggestions"><span>Saran pertanyaan</span>{prompts.map(prompt => <button type="button" disabled={isTyping} key={prompt} onClick={() => sendText(prompt)}>{prompt}<ArrowRight size={13}/></button>)}</div>}
+    <form className="ai-composer" onSubmit={submit}><input disabled={isTyping} value={input} onChange={event => setInput(event.target.value)} placeholder={compact ? 'Tulis pertanyaan…' : 'Tulis pertanyaanmu di sini…'} aria-label="Tulis pertanyaan untuk Asisten KopiPulih"/><button type="submit" disabled={!input.trim() || isTyping} aria-label="Kirim pertanyaan"><Send size={16}/></button></form>
+    <p className="ai-simulation-note">Informasi prototipe bersifat simulasi, bukan data resmi.</p>
+  </div>
 }
